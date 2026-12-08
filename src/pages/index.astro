@@ -10,6 +10,10 @@ const posts = await getAllPosts();
 <PageLayout title="全菜开发" isHome={true}>
   {posts.length > 0 ? (
     <section class="home-post-list" aria-label="文章列表" data-reveal-group>
+      <div class="home-list-heading" data-reveal>
+        <h2>最近文章</h2>
+        <span>{posts.length} 篇</span>
+      </div>
       {posts.map((post, index) => (
         <div class="home-post-item" data-reveal>
           <PostCard post={post} />

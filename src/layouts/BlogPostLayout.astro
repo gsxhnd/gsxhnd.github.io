@@ -23,6 +23,24 @@ const tocItems = headings.filter((heading) => heading.depth >= 2 && heading.dept
 ---
 
 <PageLayout title={title} description={description} image={cover} type="article">
+  {tocItems.length > 0 && (
+    <details class="mobile-toc" data-reveal>
+      <summary>
+        本文目录
+        <span>{tocItems.length} 节</span>
+      </summary>
+      <nav data-toc-nav aria-label="文章目录（窄屏）">
+        <ul>
+          {tocItems.map((item) => (
+            <li class:list={{ 'is-sub': item.depth === 3 }}>
+              <a href={`#${item.slug}`}>{item.text}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </details>
+  )}
+
   {cover && (
     <div class="mb-6 overflow-hidden rounded-lg sm:mb-8 sm:rounded-xl" data-reveal>
       <img src={cover} alt={title} class="h-48 w-full object-cover sm:h-64 md:h-80" loading="lazy" />
@@ -80,65 +98,6 @@ const tocItems = headings.filter((heading) => heading.depth >= 2 && heading.dept
       </aside>
     </div>
   )}
-
-  {
-    tocItems.length > 0 && (
-      <script>
-        (() => {
-          const tocNav = document.querySelector('[data-toc-nav]');
-          if (!tocNav) return;
-
-          const links = Array.from(tocNav.querySelectorAll('a[href^="#"]'));
-          if (!links.length) return;
-
-          const headingMap = new Map();
-          for (const link of links) {
-            const href = link.getAttribute('href');
-            if (!href) continue;
-            const id = decodeURIComponent(href.slice(1));
-            const heading = document.getElementById(id);
-            if (heading) {
-              headingMap.set(id, { link, heading });
-            }
-          }
-
-          const entries = Array.from(headingMap.entries());
-          if (!entries.length) return;
-
-          const setActive = (id: string) => {
-            for (const [key, item] of entries) {
-              if (key === id) {
-                item.link.setAttribute('aria-current', 'true');
-              } else {
-                item.link.removeAttribute('aria-current');
-              }
-            }
-          };
-
-          const observer = new IntersectionObserver(
-            (observerEntries) => {
-              const visible = observerEntries
-                .filter((entry) => entry.isIntersecting)
-                .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-              if (visible.length > 0) {
-                setActive(visible[0].target.id);
-              }
-            },
-            {
-              rootMargin: '-18% 0px -72% 0px',
-              threshold: [0, 1],
-            }
-          );
-
-          for (const [, { heading }] of entries) {
-            observer.observe(heading);
-          }
-
-          setActive(entries[0][0]);
-        })();
-      </script>
-    )
-  }
 
   {tags.length > 0 && (
     <footer class="section-divider mt-10" data-reveal>

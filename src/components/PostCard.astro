@@ -4,6 +4,7 @@ import type { BlogPost } from '../utils/content';
 import Clock from '@lucide/astro/icons/clock';
 import Folder from '@lucide/astro/icons/folder';
 import Tag from '@lucide/astro/icons/tag';
+import ArrowUpRight from '@lucide/astro/icons/arrow-up-right';
 
 interface Props {
   post: BlogPost;
@@ -14,6 +15,7 @@ const { title, description, created, category, tags } = post.data;
 ---
 
 <article class="home-post-card group">
+  <ArrowUpRight class="post-card-arrow" aria-hidden="true" />
   <div class="home-post-card__body">
     <h2 class="post-title">
       <a href={`/blog/${post.id}`}>{title}</a>

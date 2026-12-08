@@ -2,6 +2,9 @@ import { animate } from 'motion';
 import { SOFT_EASE, prefersReducedMotion, revealBatch } from './motion';
 import type { SearchIndexItem } from '../types/search';
 
+let indexPromise: Promise<SearchIndexItem[]> | null = null;
+let shortcutBound = false;
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -46,71 +49,72 @@ function focusInput(input: HTMLInputElement) {
   });
 }
 
-export function initSearchModal(searchIndex: SearchIndexItem[]) {
+function initSearchModal(searchIndex: SearchIndexItem[]) {
   const dialog = document.getElementById('search-modal') as HTMLDialogElement | null;
   const input = document.getElementById('search-modal-input') as HTMLInputElement | null;
   const results = document.getElementById('search-modal-results');
   const empty = document.getElementById('search-modal-empty');
   const openBtn = document.getElementById('search-open');
   const closeBtn = document.getElementById('search-modal-close');
-  const panel = dialog?.querySelector('.search-modal-panel');
+  const panel = dialog?.querySelector<HTMLElement>('.search-modal-panel');
 
-  if (!dialog || !input || !results || !empty) return;
+  if (!dialog || !input || !results || !empty || dialog.dataset.bound === 'true') return;
+  dialog.dataset.bound = 'true';
 
   function clearResults() {
-    results.innerHTML = '';
-    empty.classList.add('hidden');
+    results!.innerHTML = '';
+    empty!.classList.add('hidden');
   }
 
   function handleInput() {
-    const query = input.value;
+    const query = input!.value;
     if (!query.trim()) {
       clearResults();
       return;
     }
     const matches = filterPosts(searchIndex, query);
     if (!matches.length) {
-      results.innerHTML = '';
-      empty.classList.remove('hidden');
+      results!.innerHTML = '';
+      empty!.classList.remove('hidden');
       return;
     }
-    empty.classList.add('hidden');
-    renderResults(results, matches);
+    empty!.classList.add('hidden');
+    renderResults(results!, matches);
   }
 
-  function openModal(event: Event) {
-    event.preventDefault();
-    if (dialog.open) return;
+  function openModal(event?: Event) {
+    event?.preventDefault();
+    if (dialog!.open) return;
 
     (document.activeElement as HTMLElement | null)?.blur();
-    input.value = '';
+    input!.value = '';
     clearResults();
-    dialog.showModal();
+    dialog!.showModal();
 
     if (panel && !prefersReducedMotion()) {
       animate(
         panel,
         { opacity: [0, 1], transform: ['translateY(10px) scale(0.97)', 'translateY(0px) scale(1)'] },
-        { duration: 0.28, ease: SOFT_EASE },
+        { duration: 0.3, ease: SOFT_EASE },
       );
     }
 
-    focusInput(input);
+    focusInput(input!);
   }
 
   function closeModal() {
-    if (!dialog.open) return;
+    if (!dialog!.open) return;
 
     const finish = () => {
-      dialog.close();
+      dialog!.close();
       clearResults();
-      input.value = '';
+      input!.value = '';
     };
 
     if (panel && !prefersReducedMotion()) {
       animate(
         panel,
-        { opacity: 0, transform: 'translateY(10px) scale(0.97)' },
+        { opacity: 0, transform: 'translateY(8px) scale(0.98)' },
         { duration: 0.16, ease: 'easeIn' },
       ).finished.then(finish).catch(finish);
       return;
@@ -120,23 +124,86 @@ export function initSearchModal(searchIndex: SearchIndexItem[]) {
   }
 
   openBtn?.addEventListener('click', openModal);
-  closeBtn?.addEventListener('click', closeModal);
+  closeBtn?.addEventListener('click', () => closeModal());
 
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) closeModal();
   });
 
-  dialog.addEventListener('close', () => {
-    clearResults();
-    input.value = '';
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    closeModal();
   });
 
-  // Refocus when clicking panel chrome (title/close) so typing resumes quickly
+  dialog.addEventListener('close', () => {
+    clearResults();
+    input!.value = '';
+  });
+
+  // Refocus when clicking panel chrome (title/close) so typing resumes quickly.
   panel?.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
     if (target.closest('a, button')) return;
-    focusInput(input);
+    focusInput(input!);
   });
 
   input.addEventListener('input', handleInput);
+
+  // Simple keyboard navigation: ↵ from the input focuses the first result,
+  // ↑/↓ move between cards, Escape closes the dialog explicitly.
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      results!.querySelector<HTMLAnchorElement>('.search-result-card')?.focus();
+    }
+  });
+
+  results.addEventListener('keydown', (event) => {
+    const current = (event.target as HTMLElement).closest<HTMLAnchorElement>('.search-result-card');
+    if (!current) return;
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const cards = Array.from(results!.querySelectorAll<HTMLAnchorElement>('.search-result-card'));
+      const index = cards.indexOf(current);
+      const next = event.key === 'ArrowDown' ? index + 1 : index - 1;
+      if (next < 0) {
+        focusInput(input!);
+      } else if (next < cards.length) {
+        cards[next].focus();
+      }
+    }
+  });
+}
+
+function bindShortcut() {
+  if (shortcutBound) return;
+  shortcutBound = true;
+
+  document.addEventListener('keydown', (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      document.getElementById('search-open')?.click();
+    }
+  });
+}
+
+/** Load the search index once, then bind the modal on every page. */
+export async function initSearch() {
+  bindShortcut();
+  if (!document.getElementById('search-modal')) return;
+
+  if (!indexPromise) {
+    indexPromise = fetch('/api/search.json').then((response) => response.json());
+  }
+
+  try {
+    const index = await indexPromise;
+    // The dialog may have been replaced while the request was in flight.
+    if (document.getElementById('search-modal')) {
+      initSearchModal(index);
+    }
+  } catch {
+    indexPromise = null;
+  }
 }

@@ -4,6 +4,7 @@ import { unified } from "@astrojs/markdown-remark";
 import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 import rehypeKatex from "rehype-katex";
+// @ts-expect-error remark-collapse 没有随包提供类型声明
 import remarkCollapse from "remark-collapse";
 import remarkDirective from "remark-directive";
 import remarkDirectiveRehype from "remark-directive-rehype";
@@ -113,6 +114,7 @@ export default defineConfig({
         remarkForceCodeFrame,
         remarkGithubAdmonitionsToDirectives,
         remarkDirective,
+        // @ts-expect-error remark-directive-rehype 的 Plugin 类型与 Astro 的 Root 类型不完全匹配
         remarkDirectiveRehype,
         remarkMath,
         remarkSectionize,

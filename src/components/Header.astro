@@ -19,7 +19,7 @@ function isNavActive(url: string): boolean {
 }
 ---
 
-<header class="relative">
+<header class="relative" transition:persist="site-header">
   <div class="relative flex items-start justify-center">
     <div class="w-full max-w-full text-center">
       <div class="flex items-center justify-center gap-2">
@@ -30,9 +30,11 @@ function isNavActive(url: string): boolean {
       {siteConfig.subtitle && <p class="site-subtitle">{siteConfig.subtitle}</p>}
       <div class="mt-3 flex flex-wrap justify-center gap-2 sm:mt-4">
         {siteConfig.darkMode && (
-          <button id="theme-toggle" type="button" class="header-pill-btn" aria-label="切换深色模式">
-            <Sun id="icon-light" class="size-3.5" />
-            <Moon id="icon-dark" class="size-3.5 hidden" />
+          <button id="theme-toggle" type="button" class="header-pill-btn theme-toggle" aria-label="切换深色模式">
+            <span class="theme-toggle__icons" aria-hidden="true">
+              <Sun id="icon-light" class="theme-toggle__icon theme-toggle__sun" />
+              <Moon id="icon-dark" class="theme-toggle__icon theme-toggle__moon" />
+            </span>
           </button>
         )}
         <a href={siteConfig.social.rss} class="header-pill-btn" aria-label="RSS">
@@ -71,6 +73,7 @@ function isNavActive(url: string): boolean {
             <a
               href={item.url}
               class:list={['nav-link', { 'is-active': isNavActive(item.url) }]}
+              aria-current={isNavActive(item.url) ? 'page' : undefined}
             >
               {item.name}
             </a>
@@ -88,7 +91,13 @@ function isNavActive(url: string): boolean {
       {siteConfig.menu.map((item, index) => (
         <>
           <li>
-            <a href={item.url} class="nav-mobile-link">{item.name}</a>
+            <a
+              href={item.url}
+              class:list={['nav-mobile-link', { 'is-active': isNavActive(item.url) }]}
+              aria-current={isNavActive(item.url) ? 'page' : undefined}
+            >
+              {item.name}
+            </a>
           </li>
           {index < siteConfig.menu.length - 1 && (
             <li class="nav-mobile-divider" role="separator" aria-hidden="true"></li>
@@ -98,10 +107,3 @@ function isNavActive(url: string): boolean {
     </ul>
   </div>
 </nav>
-
-<script>
-  import { initMobileMenu, initThemeToggle } from '../scripts/site';
-
-  initThemeToggle();
-  initMobileMenu();
-</script>
